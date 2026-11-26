@@ -172,6 +172,7 @@ BEGIN CATCH
     IF @@TRANCOUNT > 0 ROLLBACK TRANSACTION;
     SELECT ERROR_NUMBER() AS ErrorNumero, ERROR_MESSAGE() AS ErrorMensaje;
 END CATCH;
+GO
 
 -- Consulta 2.2: Registrar un nuevo tutor (docente) con especialidad y disponibilidad. Crea el
 -- usuario con rol Tutor, su perfil con tarifa por hora, el curso que dicta y su horario semanal.
@@ -202,6 +203,7 @@ BEGIN CATCH
     IF @@TRANCOUNT > 0 ROLLBACK TRANSACTION;
     SELECT ERROR_NUMBER() AS ErrorNumero, ERROR_MESSAGE() AS ErrorMensaje;
 END CATCH;
+GO
 
 -- Consulta 2.3: Registrar un curso y su material de estudio. Agrega una asignatura al catálogo y
 -- le asocia una guía para el repositorio de materiales (RF07).
@@ -214,6 +216,7 @@ SET @id_curso = SCOPE_IDENTITY();
 INSERT INTO Material_Estudio (id_curso, titulo, url_archivo)
 VALUES (@id_curso, 'Guía de Grafos y Árboles 2026-2',
         'https://cdn.edumatch.pe/docs/discreta_grafos.pdf');
+GO
 
 -- Consulta 2.4: Agendar una sesión de tutoría. Antes de agendar, valida que el tutor dicte el
 -- curso solicitado; si no, lanza un error controlado.
@@ -230,6 +233,7 @@ END TRY
 BEGIN CATCH
     SELECT ERROR_NUMBER() AS ErrorNumero, ERROR_MESSAGE() AS ErrorMensaje;
 END CATCH;
+GO
 
 -- Consulta 2.5: Registrar el pago en custodia (escrow). El monto se calcula con la tarifa del
 -- tutor y queda Retenido hasta que la sesión se complete (RF05).
@@ -242,6 +246,7 @@ INNER JOIN Tutor t ON s.id_tutor = t.id_tutor
 WHERE s.id_sesion = @id_sesion;
 
 UPDATE Sesion_Tutoria SET estado = 'Confirmada' WHERE id_sesion = @id_sesion;
+GO
 
 -- Consulta 2.6: Completar la sesión y liberar el pago al tutor. Ambos cambios van en una
 -- transacción ACID; el trigger trg_AuditoriaControlPagos registra el cambio de estado.
@@ -265,6 +270,7 @@ BEGIN CATCH
     IF @@TRANCOUNT > 0 ROLLBACK TRANSACTION;
     SELECT ERROR_NUMBER() AS ErrorNumero, ERROR_MESSAGE() AS ErrorMensaje;
 END CATCH;
+GO
 
 -- Consulta 2.7: Registrar una reseña (comentario) del estudiante. Solo se permite calificar
 -- sesiones completadas y una sola vez por sesión (RF06).
@@ -277,6 +283,7 @@ IF EXISTS (SELECT 1 FROM Sesion_Tutoria
     VALUES (@id_sesion, 5, 'Explicó la normalización con ejemplos muy claros.');
 ELSE
     PRINT 'La sesión no está completada o ya tiene una reseña.';
+GO
 
 -- Consulta 2.8: Buscar tutores por curso con tarifa y calificación promedio. Atiende la búsqueda
 -- y filtrado de tutores (RF03); LEFT JOIN incluye a tutores aún sin reseñas.
@@ -297,6 +304,7 @@ LEFT JOIN Resena r ON r.id_sesion = s.id_sesion
 WHERE c.nombre_curso = @curso AND t.tarifa_hora <= @tarifa_max
 GROUP BY u.nombre, t.tarifa_hora
 ORDER BY promedio DESC, t.tarifa_hora ASC;
+GO
 
 -- Consulta 2.9: Consultar la disponibilidad semanal de un tutor. Muestra los bloques libres del
 -- tutor ordenados por día de la semana (RF04).
@@ -309,6 +317,7 @@ ORDER BY CASE d.dia_semana
             WHEN 'Lunes' THEN 1 WHEN 'Martes' THEN 2 WHEN 'Miercoles' THEN 3
             WHEN 'Jueves' THEN 4 WHEN 'Viernes' THEN 5 WHEN 'Sabado' THEN 6 ELSE 7
          END, d.hora_inicio;
+GO
 
 -- Consulta 2.10: Historial de sesiones y pagos de un estudiante. Lista cada sesión con su curso,
 -- tutor, estado y monto; LEFT JOIN muestra también sesiones sin pago.
@@ -323,6 +332,7 @@ INNER JOIN Curso c ON s.id_curso = c.id_curso
 LEFT JOIN Pago p ON p.id_sesion = s.id_sesion
 WHERE ue.correo = 'mateo.vargas@upc.edu.pe'
 ORDER BY s.fecha_hora DESC;
+GO
 
 -- Consulta 2.11: Comentarios recibidos por un tutor. Muestra las reseñas con el nombre del
 -- estudiante y el curso, de la más reciente a la más antigua.
@@ -335,6 +345,7 @@ INNER JOIN Usuario ue ON e.id_usuario = ue.id_usuario
 INNER JOIN Curso c ON s.id_curso = c.id_curso
 WHERE s.id_tutor = 2
 ORDER BY r.fecha_resena DESC;
+GO
 
 -- Consulta 2.12: Actualizar la tarifa y biografía de un tutor. Valida que la nueva tarifa sea
 -- positiva antes de actualizar el perfil.
@@ -347,6 +358,7 @@ IF @nueva_tarifa > 0
     WHERE id_tutor = @id_tutor;
 ELSE
     PRINT 'La tarifa debe ser mayor que cero.';
+GO
 
 -- Consulta 2.13: Cancelar una sesión y reembolsar el pago. Cancela la sesión pendiente y devuelve
 -- el dinero retenido; el trigger audita el cambio a Reembolsado.
@@ -367,6 +379,7 @@ BEGIN CATCH
     IF @@TRANCOUNT > 0 ROLLBACK TRANSACTION;
     SELECT ERROR_NUMBER() AS ErrorNumero, ERROR_MESSAGE() AS ErrorMensaje;
 END CATCH;
+GO
 
 -- Consulta 2.14: Eliminar un bloque de disponibilidad y un material desactualizado. Elimina
 -- registros que no tienen dependencias; las tablas padre se protegen con las llaves foráneas.
@@ -375,6 +388,7 @@ WHERE id_tutor = 2 AND dia_semana = 'Sabado';
 
 DELETE FROM Material_Estudio
 WHERE titulo = 'Guía Resuelta Integrales Múltiples 2026-1';
+GO
 
 -- Consulta 2.15: Vista de resumen de tutores. Crea una vista reutilizable con sesiones
 -- completadas, promedio de calificación e ingresos liberados.
@@ -397,6 +411,7 @@ GROUP BY t.id_tutor, u.nombre, t.tarifa_hora;
 GO
 
 SELECT * FROM vw_ResumenTutores ORDER BY ingresos_liberados DESC;
+GO
 
 -- Consulta 2.16: Historial de auditoría de pagos. Consulta los cambios de estado registrados por
 -- el trigger, con el curso y la fecha del cambio.
@@ -406,3 +421,4 @@ FROM Auditoria_Pagos a
 INNER JOIN Sesion_Tutoria s ON a.id_sesion = s.id_sesion
 INNER JOIN Curso c ON s.id_curso = c.id_curso
 ORDER BY a.fecha_cambio DESC;
+GO
